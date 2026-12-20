@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Duckoman Rebirth · The Crown Road</title>
+    <meta
+      name="description"
+      content="Three ducklings wait beneath the bell. Will you take them with you? Dash through a fallen kingdom in this seven-chapter platform adventure."
+    />
+    <meta property="og:title" content="Duckoman Rebirth · The Crown Road" />
+    <meta
+      property="og:description"
+      content="Three ducklings. One choice. A seven-chapter journey through a fallen kingdom."
+    />
+    <meta name="theme-color" content="#08141d" />
+    <link rel="icon" href="./assets/gate3/duckoman.png" />
+    <link rel="stylesheet" href="./assets/game.css" />
+    <link rel="stylesheet" href="./web.css" />
+  </head>
+  <body>
+    <main>
+      <h1 class="sr">Duckoman Rebirth</h1>
+      <div
+        id="game"
+        aria-label="Duckoman Rebirth. Move with A and D. Space jumps. Escape opens the menu."
+      >
+        <section id="bell-talk" hidden aria-label="At the first bell">
+          <div class="bell-verse" role="status" aria-live="polite" aria-atomic="true">
+            <strong></strong><span></span>
+          </div>
+          <div class="bell-names" aria-hidden="true"><span></span><span></span><span></span></div>
+          <button type="button" aria-keyshortcuts="Space Enter" hidden></button>
+        </section>
+        <div id="choices" role="group" aria-live="polite" hidden aria-label="Choose what Duckoman does">
+          <button id="first"></button><button id="second"></button>
+        </div>
+        <aside id="speech" aria-live="polite" hidden><span></span><button>Next</button></aside>
+        <button id="challenge" hidden>Copy challenge</button>
+        <div id="tools" hidden>
+          <span id="memory" hidden>Session only</span>
+          <button id="sound">Mute</button><button id="help">Controls</button
+          ><button id="pause">Menu</button>
+        </div>
+      </div>
+    </main>
+    <div id="touch" hidden aria-label="Touch controls">
+      <div>
+        <button data-key="left" aria-label="Move left">◀</button
+        ><button data-key="right" aria-label="Move right">▶</button
+        ><button data-key="rise" class="east-only" aria-label="Aim up">▲</button><button data-key="down" aria-label="Tuck or slam">▼</button>
+      </div>
+      <div>
+        <button class="east-only" data-key="heal">Heal</button><button data-key="ultimate">Ult</button><button data-key="use">Talk</button
+        ><button data-key="weapon">Throw</button><button data-key="dash">Dash</button
+        ><button data-key="jump">Jump</button>
+      </div>
+    </div>
+    <section id="cover" role="status" aria-live="polite">
+      <div>
+        <img src="./assets/gate3/duckoman.png" alt="" />
+        <h2>Duckoman Rebirth</h2>
+        <p id="loadText">Opening the kingdom…</p>
+        <progress max="1" aria-label="Chapter download"></progress>
+        <button id="resume" hidden>Resume</button><button id="retry" hidden>Reload game</button>
+        <noscript>Turn on JavaScript to play Duckoman.</noscript>
+      </div>
+    </section>
+    <div id="notice" hidden role="status"></div>
+    <dialog id="guide" aria-labelledby="guideTitle">
+      <h2 id="guideTitle">How to play</h2>
+      <p>
+        Climb the steps on the left and jump up to ring the bell. Reach a lantern to save your place and
+        restore your hearts.
+      </p>
+      <dl>
+        <dt>A / D or ← / →</dt>
+        <dd>Move · left Shift to sprint</dd>
+        <dt>Space / L</dt>
+        <dd>Jump</dd>
+        <dt>K</dt>
+        <dd>Dash through enemies</dd>
+        <dt>S or ↓</dt>
+        <dd>Tuck · press again to slam</dd>
+        <dt>J</dt>
+        <dd>Throw a carried object</dd>
+        <dt>F / Enter</dt>
+        <dd>F to talk or operate · either to advance</dd>
+        <dt>U</dt>
+        <dd>Use a full ultimate</dd>
+        <dt>Space / Enter</dt>
+        <dd>Next line at the first bell, or tap the dialogue button</dd>
+        <dt>F / L</dt>
+        <dd>Choose the left or right answer</dd>
+        <dt>Esc</dt>
+        <dd>Menu or close dialogue</dd>
+        <dt>M</dt>
+        <dd>Mute or restore sound during play</dd>
+      </dl>
+      <h3>Corrupted Kingdom</h3>
+      <p>Collect both seals. Climb to the belfry and drop into the canal. Switch your canal gift with F at a lantern or at the canal seal.</p>
+      <dl>
+        <dt>K → K → K</dt><dd>Connect each dash to chain Rush, Crescent and Thunder. Thunder hits twice as hard.</dd>
+        <dt>Shift + Move + K</dt><dd>Rush farther. Tap Jump just after a hit to vault.</dd>
+        <dt>↑ / W + K</dt><dd>Rise diagonally.</dd>
+        <dt>↓ / S + K</dt><dd>Dive in midair. Hit a guard to rebound.</dd>
+        <dt>Hold Jump</dt><dd>Glide while falling. Jump against a wall after the belfry.</dd>
+        <dt>H</dt><dd>Heal a heart for 40 Feather or save 100 for U.</dd>
+      </dl>
+      <p>Touch controls work best in landscape. Hold a direction to run. Tap a choice to select it.</p>
+      <p id="saveInfo">
+        Progress saves in this browser on this site. Replay restarts the selected chapter.
+      </p>
+      <label><input type="checkbox" id="reduced" /> Gentler camera and lightning in the courtyard</label>
+      <footer>
+        <button id="copy" hidden>Copy game link</button
+        ><a href="./credits.txt" target="_blank" rel="noopener">Credits</a
+        ><button id="done">Back</button>
+      </footer>
+    </dialog>
+    <script
+      src="./web.js"
+      onerror="
+        document.getElementById('loadText').textContent =
+          'The game controls did not load. Refresh the page to retry.'
+      "
+    ></script>
+    <script src="./duckoman-size.js"></script>
+    <script src="./feather.js"></script>
+    <script src="./palace.js"></script>
+    <script src="./roads.js"></script>
+    <script src="./combos.js"></script>
+    <script src="./encounters.js"></script>
+    <script src="./east-bell.js"></script>
+    <script src="./vespers.js"></script>
+    <script type="module" src="./assets/campaign.js"></script>
+  </body>
+</html>

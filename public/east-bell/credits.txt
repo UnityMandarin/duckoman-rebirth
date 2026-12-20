@@ -1,0 +1,8 @@
+Duckoman Rebirth • The Crown Road
+
+Based on Duckoman by Jonathan Fox / FishWash (2017).
+Original game — https://github.com/jfox16/Duckoman
+Unity source — https://github.com/jfox16/DuckomanCode
+Original license — LICENSE.txt
+Campaign repository — https://github.com/UnityMandarin/duckoman-rebirth
+Phaser engine — PHASER-LICENSE.txt

@@ -1,4 +1,4 @@
-// Opening court only. Coordinates in the illustrator's 1586 x 992 frame.
+// First court through the east lantern. Coordinates in the illustrator's 1586 x 992 frame.
 // World physics, the choice sequence and the camera remain the source of motion.
 window.EastBell = function (ctx, scene) {
   const {s, p, eastDetails, motion} = ctx
@@ -150,6 +150,74 @@ window.EastBell = function (ctx, scene) {
   })
   image(paving,2.16).setOrigin(0).setPosition(0,838*Y).setScale(X,Y)
 
+  // The valley sits behind the gate, flyover, hazard warnings and people.
+  // Its western edge is under the existing tapered canopy. The eastern sky
+  // dissolves beyond the lantern, before the next climbing section.
+  const roadEnd=2880, artEnd=2800
+  const steps=s.allPlatforms.filter(a=>a.height===24 && a.x>640 && a.x<2560)
+  const overShaft=x=>!s.enteredSecret && x>1528 && x<1620
+  const panorama=s.textures.get('east-valley').getSourceImage()
+  const farLeft=640, farWidth=roadEnd-farLeft
+  for(let i=0;i<2;i++) {
+    const key=texture('valley-'+i,1120,840,c=>{
+      c.translate(-1120*i,0)
+      c.drawImage(panorama,0,0,farWidth,724)
+      const night=c.createLinearGradient(0,0,0,840)
+      night.addColorStop(0,'#07111f')
+      night.addColorStop(.23,'rgba(7,17,31,0)')
+      night.addColorStop(.64,'rgba(7,17,31,.08)')
+      night.addColorStop(.86,'#081c32')
+      night.addColorStop(1,'#07111f')
+      c.fillStyle=night
+      c.fillRect(0,0,farWidth,840)
+      c.globalCompositeOperation='destination-in'
+      for(const [x,y,dx,dy] of [[farWidth,0,-218,0],[0,0,0,85],[0,840,0,-85]]) {
+        const fade=c.createLinearGradient(x,y,x+dx,y+dy)
+        fade.addColorStop(0,'transparent')
+        fade.addColorStop(1,'black')
+        c.fillStyle=fade
+        c.fillRect(0,0,farWidth,840)
+      }
+    })
+    image(key,-6).setOrigin(0).setPosition(farLeft+1120*i,-300)
+  }
+
+  // Reflect the ends of the painted stone strip at tile boundaries.
+  // Split the paving around the actual opening rather than painting over it.
+  const stones=texture('road-stone',800,124,c=>{
+    for(let side=0;side<2;side++) {
+      c.save()
+      if(side) { c.translate(800,0); c.scale(-1,1) }
+      c.drawImage(skyArt,1186*skyArt.width/W,868*skyArt.height/H,
+        400*skyArt.width/W,124*skyArt.height/H,0,0,400,124)
+      c.restore()
+    }
+  })
+  function pave(from,to) {
+    for(let x=from;x<to;x+=320) {
+      const width=min(320,to-x)
+      const key=x+width===roadEnd ? texture('road-end',Math.round(width*2.5),124,c=>{
+        const fade=c.createLinearGradient(0,0,width*2.5,0)
+        fade.addColorStop(0,'black')
+        fade.addColorStop(1,'transparent')
+        c.drawImage(s.textures.get(stones).getSourceImage(),0,0)
+        c.globalCompositeOperation='destination-in'
+        c.fillStyle=fade
+        c.fillRect(0,0,width*2.5,124)
+      }):stones
+      image(key,2.17).setOrigin(0).setPosition(x,360).setScale(.4,.45)
+        .setCrop(0,0,Math.round(width*2.5),124)
+    }
+  }
+  pave(640,1528)
+  if(s.enteredSecret) pave(1528,1620)
+  else Feather.art(s.add.rectangle(1574,360,92,200,0x061121).setOrigin(.5,0).setDepth(2.18))
+  pave(1620,roadEnd)
+  for(const a of steps) {
+    image('east-bell-first-step',2.19).setOrigin(.5,5/67)
+      .setPosition(a.x,a.y-12).setDisplaySize(a.width,24).setFlipX(a.x%3===0)
+  }
+
   // Wind in the first courtyard. Each pose is drawn from rooted curves
   // once, so motion never moves the painted stone, the camera or a collider.
   function makeBreeze() {
@@ -271,6 +339,44 @@ window.EastBell = function (ctx, scene) {
       [1384,838,.88],[1421,844,.49]
     ]) plant('grass',x,y,size,0xfff9da)
 
+    for(const a of steps) {
+      const top=a.y-12, side=a.x%3===0?-1:1
+      plant('grass',(a.x+side*a.width*.28)/X,top/Y,.61,0xf6edbe)
+      plant('sprig',(a.x-side*a.width*.31)/X,(top+18)/Y,.47,0x92bdae)
+    }
+    for(const x of [678,808,1141,1193,1487,1657,1943,2138,2292,2412,2678,2701]) {
+      plant('grass',x/X,360/Y,.45+(x%7)*.064,0xf2ecbe)
+    }
+    for(const x of [908,1945,2612]) {
+      for(const dx of [-28,8,34]) plant('sprig',(x+dx)/X,(69+dx*.24)/Y,.78+dx*.005,0x9dbcc1)
+    }
+    // The lantern warms the stones only once this checkpoint has been saved.
+    const pool=image(atlas,2.5).setFrame('gold').setBlendMode('ADD')
+      .setPosition(2630,364).setDisplaySize(190,29)
+    const glow=image(atlas,4.1).setFrame('gold').setBlendMode('ADD')
+      .setPosition(2630,323).setDisplaySize(98,98)
+    const wake=Feather.art(s.add.graphics().setDepth(2.55))
+    let savedAt=s.checkpointX>=2630 ? -5000 : null
+    function lantern(time) {
+      const quiet=DuckWeb.gentle, lit=s.checkpointX>=2630
+      if(lit && savedAt===null) savedAt=time
+      const age=lit ? time-savedAt : 0
+      const flame=quiet?1:.93+.045*sin(time*.005)+.025*sin(time*.011)
+      const warmth=lit ? (quiet?1:.4+.6*ramp(0,520,age)) : .26
+      glow.setAlpha(s.choiceMode?0:warmth*flame*.68)
+      pool.setAlpha(warmth*flame*.92)
+      wake.clear()
+      if(s.cameras.main.scrollX<1840 || s.cameras.main.scrollX>2820)return
+      const t=quiet?0:time*.002
+      for(let j=0;j<5;j++) {
+        const y=361+j*1.8, x=2630+sin(j*32+t)*6, w=17-j*2+3*sin(j+2*t)
+        wake.lineStyle(.8,0xffdb87,warmth*(.65-.09*j)).lineBetween(x-w,y,x+w,y)
+      }
+      if(lit && !quiet && age<1050) {
+        const u=age/1050
+        wake.lineStyle(1.3,0xffdf8b,.85*(1-u)).strokeEllipse(2630,363,20+150*u,3+16*u)
+      }
+    }
     // A fixed pool puts most motes in the moonbeam, with a few warmer
     // ones rising from the lit stone by the bell. All coordinates are local.
     const motes=Array.from({length:30},(_,i)=>{
@@ -282,17 +388,24 @@ window.EastBell = function (ctx, scene) {
         x:i>=22?484+i*37%112:90+i*173%365, y:i>=22?167:65+i*113%254,
         rise:i>=22?69:60+i*7%84, strength:gold ? .89 : .58}
     })
-    let visible=true
+    for(let i=0;i<82;i++) {
+      const byLamp=i>=72
+      const x=byLamp?2582+i*37%95:668+i*307%2085
+      const gold=byLamp || i%4===0
+      const node=image(atlas,2.46).setFrame(gold?'gold':'blue').setBlendMode('ADD')
+      const size=5+i*13%7
+      node.setDisplaySize(size,size)
+      motes.push({node,x,y:byLamp?357:38+i*89%320,offset:i*.618034%1,
+        period:4.9+i*19%37*.12,rise:byLamp?92:55+i*11%91,strength:byLamp ? .88 : gold ? .78 : .55})
+    }
     return time=>{
-      const active=!DuckWeb.gentle && s.cameras.main.scrollX<640
-      if(active!==visible){
-        for(const a of plants) a.node.setVisible(active)
-        for(const a of motes) a.node.setVisible(active)
-        visible=active
-      }
-      if(!active) return
+      lantern(time)
+      const view=s.cameras.main.worldView
+      const moving=!DuckWeb.gentle
       const sec=time*.001
       for(const {node,kind,phase} of plants){
+        node.visible=moving && node.x>view.left-60 && node.x<view.right+60
+        if(!node.visible) continue
         const u=sec-node.x*.004
         const gust=.56*sin(u*1.41)+.28*sin(u*2.35+.5)+.16*sin(sec*3.6+phase)
         const wind=kind==='grass' ? .83*gust+.17*sin(sec*4.1+phase):gust
@@ -300,6 +413,8 @@ window.EastBell = function (ctx, scene) {
         if(node.frame.name!==frame) node.setFrame(frame,false,false)
       }
       for(const m of motes){
+        m.node.visible=moving && m.x>view.left-45 && m.x<view.right+45
+        if(!m.node.visible) continue
         const u=(sec/m.period+m.offset)%1
         const x=m.x+23*(u-.5)+6*sin(sec*.89+m.offset*25)
         const y=m.y-u*m.rise+2.3*sin(sec*1.32+m.x)
@@ -547,7 +662,8 @@ window.EastBell = function (ctx, scene) {
     const ground=floor(x)
     const width=shapes[i][2]*X*scale
     const above=max(0,ground-y)
-    const strength=alpha*(1-ramp(0,91,above))*(1-ramp(558,625,x))
+    const wet=overShaft(x) ? 0 : 1-ramp(558,625,x)+ramp(640,677,x)
+    const strength=alpha*(1-ramp(0,91,above))*wet*(1-ramp(362,375,feet))
     const flicker=DuckWeb.gentle ? 1 : .965+.035*sin(t*.003+i*1.73)
     const dir=body.flipX?-1:1
     const pos=x+dir*(i?0:3.6)
@@ -559,7 +675,14 @@ window.EastBell = function (ctx, scene) {
     let lip=360
     if (x>=202 && x<=408 && feet<=285) lip=282
     if (x>=434 && x<=640 && feet<=208) lip=205
-    const distance=abs(surface(x,lip)-y)
+    if(x>640) for(const a of steps) {
+      const top=a.y-12
+      if(abs(x-a.x)<a.width/2 && feet<=top+3) lip=min(lip,top)
+    }
+    const pillar=s.pillar?.surface
+    if(pillar && abs(x-pillar.x)<pillar.width/2 && feet<=pillar.y-pillar.height/2+3)
+      lip=min(lip,pillar.y-pillar.height/2)
+    const distance=overShaft(x)&&lip===360 ? Infinity : abs(surface(x,lip)-y)
     contact.setVisible(distance<44).setPosition(x,surface(x,lip)+.4)
       .setDisplaySize(width*.94,i?4.1:6.8)
       .setAlpha(alpha*(1-ramp(0,44,distance))*(i ? .8 : 1))
@@ -580,7 +703,7 @@ window.EastBell = function (ctx, scene) {
     const {source,body,glint,mirror,contact,original}=a
     const hero=i===0
     const story=hero && motion.story
-    const onStage=source.visible && source.x<677 && !(hero && p.usingUltimate)
+    const onStage=source.visible && source.x<artEnd && !(hero && p.usingUltimate)
     body.setVisible(onStage)
     if (!onStage) {
       glint.visible=mirror.visible=contact.visible=original.visible=false
@@ -605,7 +728,7 @@ window.EastBell = function (ctx, scene) {
     const sy=hero ? openingDuckScale*source.displayHeight/(shapes[0][3]*Y) : followingScale
     const flip=hero ? source.flipX : act ? act.right : !waiting && !source.flipX
     const angle=source.rotation
-    const fade=ramp(612,640+37*(1-ramp(205,360,feet)),source.x)
+    const fade=ramp(artEnd-72,artEnd,source.x)
     const alpha=source.alpha*(1-fade)
     const h=shapes[i][3]*Y*sy, w=shapes[i][2]*X*sx
     if (fade===1) {
@@ -623,7 +746,7 @@ window.EastBell = function (ctx, scene) {
       .setFlipX(flip).setRotation(angle).setAlpha(alpha)
     if (hero && source.isTinted) body.setTint(source.tintTopLeft)
     else body.clearTint()
-    // Blend back to the regular sprite as it clears the final stone.
+    // Blend back to the regular sprite beyond the lantern.
     original.setVisible(fade>0)
     if (fade>0) {
       original.setFrame(source.frame.name).setOrigin(source.originX,source.originY)
@@ -661,7 +784,7 @@ window.EastBell = function (ctx, scene) {
     eastDetails.air.setPosition(0,0)
     for (let i=0;i<actors.length;i++) drawActor(actors[i],i,t)
     for (const {source,ghost} of ghosts) {
-      ghost.visible=source.visible && source.x<640
+      ghost.visible=source.visible && source.x<artEnd
       if (!ghost.visible) continue
       ghost.setPosition(source.x,surface(source.x,source.y+21.5)-openingDuckScale*32/1.1)
         .setDisplaySize(openingDuckScale*source.displayWidth,openingDuckScale*source.displayHeight)

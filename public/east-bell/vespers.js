@@ -188,9 +188,7 @@ window.vespers = function (s, getFlags, remember) {
       const platform = s.allPlatforms.find((a) => a.x === o.x && a.height === 24)
       if (!platform) continue
       o.setVisible(false)
-      if (o.x < 640) continue
-      const ledge = prop('ledge', o.x, platform.y - 12, platform.width, 2)
-      ledge.setOrigin(0.5, 0.17)
+      // EastBell draws the painted terraces on these same surfaces.
     }
     if (o.texture?.key === 'rest-lantern' && o.x === 2630)
       o.setTexture('companions', 'light').setDisplaySize(71, 76)
@@ -868,113 +866,184 @@ window.vespers = function (s, getFlags, remember) {
     line = label(0, 0, '').setScrollFactor(0),
     lineEnd = 0
 
-  // Follower feet use world coordinates. The existing East Bell renderer
-  // projects those same coordinates onto the painted stones.
-  const bellSteps = s.allPlatforms
-    .filter(a => a.x < 640 && a.height === 24)
-    .map(a => ({left:a.x-a.width/2, right:a.x+a.width/2, top:a.y-a.height/2}))
-    .sort((a,b) => b.top-a.top)
-  const bellEnd = bellSteps[bellSteps.length-1].right
-  const surfaces = [{left:0, right:bellEnd, top:360}, ...bellSteps]
-  const walkers = chicks.map(() => null)
-  const between = (x,lo,hi) => Math.max(lo,Math.min(hi,x))
-  let lastLanding = 0, takeoff = -1, wasStanding = true
-
-  function recordRoute(x,y) {
-    const point = {t,x,y}
-    if (!follow || rescued || x > bellEnd) return point
-    const feet = p.body.bottom
-    if (p.grounded) {
-      lastLanding = Math.max(0,surfaces.findIndex(a => Math.abs(feet-a.top)<3))
-    } else if (wasStanding && p.body.velocity.y < -90) {
-      takeoff = t
-    }
-    wasStanding = p.grounded
-    point.step = lastLanding
-    point.jump = takeoff
-    // Start aiming at a higher shelf once the leader can clear its lip.
-    for (let k=lastLanding+1;k<surfaces.length;k++) {
-      const a=surfaces[k]
-      if (feet<=a.top && x>=a.left-22 && x<=a.right+22) point.step=k
-    }
-    return point
+  // Record the support under Duckoman, never a midair height for birds to copy.
+  const between=(x,lo,hi)=>Math.max(lo,Math.min(hi,x))
+  const terrain=a=>({left:a.x-a.width/2,right:a.x+a.width/2,top:a.y-a.height/2})
+  const road={left:0,right:2850,top:360}
+  const ledges=s.allPlatforms.filter(a=>a.height===24 && a.x<2800).map(terrain)
+  const supports=[...ledges,road].sort((a,b)=>a.top-b.top)
+  const walkers=chicks.map(()=>null)
+  const shaft={left:1528,right:1620}
+  let pillar=null, lastLanding=road, takeoff=-1, wasStanding=true
+  function contains(span,x) {
+    return x>=span.left && x<=span.right &&
+      !(span===road && !s.enteredSecret && x>shaft.left && x<shaft.right)
   }
-
+  function supportAt(x,y) {
+    return supports.find(a=>contains(a,x) && Math.abs(y-a.top)<3)
+  }
+  function recordRoute(x,y) {
+    if(!pillar && s.pillar?.surface) {
+      pillar=terrain(s.pillar.surface)
+      supports.push(pillar)
+      supports.sort((a,b)=>a.top-b.top)
+    }
+    if(p.grounded) lastLanding=supportAt(x,p.body.bottom) || road
+    else if(wasStanding && p.body.velocity.y < -90) takeoff=t
+    wasStanding=p.grounded
+    return {t,x,y,step:lastLanding,jump:takeoff}
+  }
   function landingSpot(goal,x,i) {
-    // If there isn't enough stone behind Duckoman, leave space on his
-    // other side instead of stacking the last birds on the same edge.
+    if(goal===road) {
+      const behind=between(x-41-31*i,21,road.right-14)
+      if(!s.enteredSecret && x>=shaft.right && behind<shaft.right+14)
+        return shaft.right+14+31*(2-i)
+      if(pillar && x>=pillar.right && behind<pillar.right+14)
+        return pillar.right+14+31*(2-i)
+      return behind
+    }
     const rear=between(1+Math.floor((x-goal.left-55)/31),0,3)
     const slot=i-(3-rear)
     const offset=slot<0 ? 41+31*(-slot-1) : -41-31*slot
-    return between(x+offset,goal.left+14+31*(2-i),goal.right-14-31*i)
+    const spacing=Math.min(31,(goal.right-goal.left-24)/2)
+    return between(x+offset,goal.left+12+spacing*(2-i),goal.right-12-spacing*i)
   }
-  function followBell(a,i,h,delta) {
-    if (s.physics.world.isPaused) return
-    if (!walkers[i]) {
-      const ground=surfaces.findIndex(b=>a.x>=b.left && a.x<=b.right && Math.abs(a.y-b.top)<.5)
-      walkers[i]={vx:0,vy:0,ground,aim:Math.max(0,ground),launch:ground,jump:-1,ready:0}
+  // For a high shelf, approach via its nearest lower neighbour. Compare
+  // actual horizontal gaps, since sorting the whole road by height mixes rooms.
+  function nextShelf(here,goal,x) {
+    while(here.top-goal.top>112) {
+      let next=null, best=Infinity
+      for(const b of ledges) {
+        const rise=b.top-goal.top
+        const gap=Math.max(b.left-goal.right,goal.left-b.right,0)
+        if(rise<15 || rise>112 || gap>134) continue
+        const cost=gap+Math.max(0,b.left-x,x-b.right)*.16
+        if(cost<best) {best=cost; next=b}
+      }
+      if(!next) return road
+      goal=next
     }
+    return goal
+  }
+  function followRoad(a,i,h,delta) {
+    if(s.physics.world.isPaused)return
+    if(!walkers[i]) walkers[i]={ground:supportAt(a.x,a.y),vx:0,vy:0,ready:0,jump:-1}
     const w=walkers[i]
     const gravity=p.body.gravity.y
-    const dt=Math.min(delta,70)/1000
-    const count=Math.max(1,Math.ceil(dt*120)), step=dt/count
-    const wanted=h.step ?? w.aim
-    for (let n=0;n<count;n++) {
-      const here=surfaces[w.ground]
-      if (here) w.aim=Math.min(wanted,w.ground+1)
-      else if (wanted>w.aim && w.vy<0 && w.aim===w.launch) w.aim++
-      const goal=surfaces[w.aim]
-      const behind=h.x-41-31*i
-      let target=w.aim===0 ? Math.max(83-31*i,behind) : landingSpot(goal,h.x,i)
-      if (here && w.aim<w.ground) {
-        // Leave at an edge instead of sinking through a one-way platform.
-        const left=w.aim>0 || here.right===bellEnd || h.x<(here.left+here.right)/2
-        target=left ? here.left-16 : here.right+16
+    const dt=Math.min(delta,70)/1000, count=Math.max(1,Math.ceil(dt*120)), step=dt/count
+    // A bird already standing beneath the descending pillar takes the
+    // shorter way out before following the route over the rubble.
+    const wanted=rescued?road:h.step
+    const dest=rescued?2473+i*44:landingSpot(wanted,h.x,i)
+    for(let n=0;n<count;n++) {
+      const here=w.ground
+      if(here) {
+        let goal=nextShelf(here,wanted,a.x)
+        let target=goal===wanted?dest:between(dest,goal.left+14,goal.right-14)
+        let launch=false
+        if(here===road && pillar && contains(pillar,a.x)) {
+          goal=road
+          target=a.x<(pillar.left+pillar.right)/2 ? pillar.left-16 : pillar.right+16
+        }
+        const dir=target>=a.x?1:-1
+        const jump=(to,height)=>{
+          const flight=Math.sqrt(2*height/gravity)+Math.sqrt(2*(height+goal.top-here.top)/gravity)
+          w.vx=(to-a.x)/flight
+          w.vy=-Math.sqrt(2*gravity*height)
+          w.ground=null
+          w.jump=h.jump
+          launch=true
+        }
+        if(here===road) {
+          // Hold at the bank until the leader has crossed. A landed pillar
+          // becomes a stepping stone, including on the return trip.
+          for(const obstacle of [!s.enteredSecret && shaft,pillar]) {
+            if(!obstacle)continue
+            const edge=dir>0?obstacle.left:obstacle.right
+            const far=dir>0?obstacle.right:obstacle.left
+            if((edge-a.x)*dir<0 || (target-edge)*dir<=0)continue
+            if(obstacle===pillar) {
+              goal=pillar
+              target=between(target,pillar.left+14,pillar.right-14)
+            } else {
+              const crossed=(h.x-far)*dir>=0 || rescued
+              if(!crossed && goal===road) target=edge-dir*15
+              else {
+                goal=road
+                target=far+dir*21
+                if((edge-a.x)*dir<=32 && t>=w.ready) jump(target,78)
+                else target=edge-dir*14
+              }
+            }
+            break
+          }
+        }
+        if(!launch && goal!==here) {
+          const rise=here.top-goal.top
+          const gap=Math.max(goal.left-a.x,a.x-goal.right,0)
+          const reachable=goal!==road && rise<=112 && gap<=140
+          if(reachable && t>=w.ready) {
+            const to=between(target,goal.left+12,goal.right-12)
+            jump(a.x+between(to-a.x,-158,158),Math.max(48,rise+22))
+          } else if(here!==road && (goal===road || gap>140)) {
+            const side=target<here.left?-1:target>here.right?1:
+              (a.x<(here.left+here.right)/2?-1:1)
+            target=side<0?here.left-18:here.right+18
+          } else if(here!==road) target=between(target,here.left+7,here.right-7)
+        } else if(!launch && !rescued && h.jump>w.jump && h.jump>=0 &&
+                   h.t-h.jump<160 && t>=w.ready && Math.abs(target-a.x)<45) {
+          jump(between(target,here.left+12,here.right-12),58)
+        }
+        if(!launch) {
+          const speed=between((target-a.x)*12,-390,390)
+          w.vx+=between(speed-w.vx,-2600*step,2600*step)
+          const old=a.x
+          a.x=between(a.x+w.vx*step,14,road.right)
+          if(here===road) {
+            for(const obstacle of [!s.enteredSecret && shaft,pillar]) {
+              if(!obstacle)continue
+              if(old<=obstacle.left && a.x>obstacle.left-5) a.x=obstacle.left-5
+              if(old>=obstacle.right && a.x<obstacle.right+5) a.x=obstacle.right+5
+            }
+          }
+          if(contains(here,a.x)) {a.y=here.top;continue}
+          // Step off under gravity. Keep the landing on this bank when
+          // dropping from a ledge beside the open passage.
+          const fall=Math.sqrt(2*(road.top-here.top)/gravity)
+          if(!s.enteredSecret && fall>0) {
+            const land=a.x+w.vx*fall
+            if(land>shaft.left-10 && land<shaft.right+10) {
+              const bank=a.x<shaft.left ? shaft.left-14 : shaft.right+14
+              w.vx=(bank-a.x)/fall
+            }
+          }
+          w.ground=null
+          continue
+        }
       }
-      const climbing=here && w.aim>w.ground
-      const close=climbing && a.x>=goal.left-100 && a.x<=goal.right+100
-      const hop=here && w.aim===w.ground && h.jump>w.jump && h.t-h.jump<180
-      if (here && t>=w.ready && (close || hop)) {
-        w.vy=-Math.sqrt(2*gravity*111)
-        w.launch=w.ground
-        w.ground=-1
-        w.jump=h.jump
-      }
-      // Hold the takeoff edge during the brief landing beat between jumps.
-      if (climbing && w.ground>0) target=between(target,here.left+6,here.right-6)
-      const dx=target-a.x
-      const speed=between(dx*11,-320,320)
-      const accel=(w.ground>=0 ? 2300 : 1450)*step
-      w.vx+=between(speed-w.vx,-accel,accel)
-      const oldX=a.x, oldY=a.y
-      a.x=between(a.x+w.vx*step,14,bellEnd)
-      if (here && (a.x<here.left || a.x>here.right)) w.ground=-1
-      if (w.ground>=0) {
-        a.y=here.top
-        continue
-      }
+      const oldX=a.x,oldY=a.y
+      a.x=between(a.x+w.vx*step,14,road.right)
       a.y+=w.vy*step+gravity*step*step/2
-      w.vy=Math.min(900,w.vy+gravity*step)
-      if (a.y<=oldY) continue
-      // Sweep the feet across each surface, highest first. Rising birds
-      // pass through from below, just as Duckoman does.
-      for (let k=surfaces.length-1;k>=0;k--) {
-        const b=surfaces[k]
-        if (oldY>b.top || a.y<b.top) continue
+      w.vy+=gravity*step
+      if(a.y<=oldY)continue
+      for(const b of supports) {
+        if(oldY>b.top || a.y<b.top)continue
         const at=oldX+(a.x-oldX)*(b.top-oldY)/(a.y-oldY)
-        if (at<b.left || at>b.right) continue
+        if(!contains(b,at))continue
+        a.x=at
         a.y=b.top
-        w.vy=0
-        w.ground=w.aim=k
-        w.ready=t+85
+        w.vx=w.vy=0
+        w.ground=b
+        w.ready=t+70
         break
       }
     }
     const walking=Math.abs(w.vx)>5
-    const frame=w.ground<0 || (walking && sin(t/74+i)>0) ? 'step' : flock[i].frame
+    const frame=!w.ground || (walking && sin(t/74+i)>0) ? 'step' : flock[i].frame
     a.setFrame(frame).setScale(flock[i].width/a.frame.width)
-    if (walking) a.setFlipX(w.vx<0)
-    a.setAngle(w.ground<0 ? between(w.vy/70,-8,8)*(a.flipX?-1:1) :
+    if(walking)a.setFlipX(w.vx<0)
+    else if(rescued)a.setFlipX(false)
+    a.setAngle(!w.ground ? between(w.vy/70,-8,8)*(a.flipX?-1:1) :
       sin(t/85+i)*Math.min(6,Math.abs(w.vx)/36))
   }
 
@@ -1127,6 +1196,11 @@ window.vespers = function (s, getFlags, remember) {
       cast.clear()
     }
     if (x > 3160 && !s.choiceMode) {
+      // A fast dash past the checkpoint can leave the flock still en route.
+      if (follow && rescued) chicks.forEach((a,i)=>{
+        if(!walkers[i] || walkers[i].ground!==road || Math.abs(a.x-(2473+i*44))>.5)
+          followRoad(a,i,{x:2630},delta)
+      })
       line.alpha = 0
       // Do not leave any cutscene or flyover sprites on a return trip.
       wing.visible = core.visible = false
@@ -1196,23 +1270,7 @@ window.vespers = function (s, getFlags, remember) {
         return
       }
       const h = history.find((h) => h.t >= t - 260 - i * 170) || history[0]
-      if (!rescued && a.x<=bellEnd && (h.step!==undefined || walkers[i]?.ground===-1)) {
-        followBell(a,i,h,delta)
-        return
-      }
-      walkers[i]=null
-      let tx = rescued ? 2473 + i * 44 : Math.max(83 - 31 * i, h.x - 41 - 31 * i),
-        ty = rescued ? 360 : Math.min(360, h.y + 20)
-      let v = tx - a.x,
-        speed = 1 - Math.exp(-delta / 88)
-      a.setFrame(Math.abs(v) > 3 && sin(t / 74 + i) > 0 ? 'step' : flock[i].frame).setScale(
-        flock[i].width / a.frame.width,
-      )
-      a.x += v * speed
-      a.y += (ty - a.y) * speed
-      a.setFlipX(rescued ? false : v < -2).setAngle(sin(t / 85 + i) * Math.min(10, Math.abs(v)))
-      a.y -=
-        Math.abs(sin(t / 92 + i)) * (rescued && t - home < 1400 ? 3 : Math.min(1.3, Math.abs(v) * 0.099))
+      followRoad(a,i,h,delta)
       if (rescued && t - home > 700 && last < i && t - home > 700 + i * 260) {
         last = i
         tone(990 + i * 160, 0.18, 0.05, 0, 1.45)

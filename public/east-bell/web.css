@@ -673,3 +673,35 @@ body.east-road #touch [data-key="rise"] {color:#ffdf97}
     to { transform: none; opacity: 1 }
   }
 }
+
+/* Level one. Fixed grid cells stay under the same thumb when a contextual
+   action becomes available. The empty cells pass touches through. */
+#touch.court-pad {
+  --key-size: clamp(40px, min(12.6vw, 13dvh), 62px);
+  --pad-gap: clamp(4px, 1vw, 9px);
+}
+body.east-road #touch.court-pad > div {
+  display: grid;
+  grid-template-columns: repeat(3,var(--key-size));
+  grid-template-rows: repeat(2,var(--key-size));
+  gap: var(--pad-gap);
+}
+#touch.court-pad button {
+  width: 100%;
+  height: 100%;
+  font-size: clamp(11px,1.6vw,15px);
+  border-radius: 36%;
+  background: linear-gradient(#14324be6,#071525e8);
+  border-color: #b99a68bb;
+}
+#touch.court-pad [data-key=left] {grid-area:2/1}
+#touch.court-pad [data-key=right] {grid-area:2/3}
+#touch.court-pad [data-key=rise] {grid-area:1/2}
+#touch.court-pad [data-key=down] {grid-area:2/2}
+#touch.court-pad [data-key=heal] {grid-area:1/1}
+#touch.court-pad [data-key=ultimate] {grid-area:1/2}
+#touch.court-pad [data-key=use] {grid-area:1/3}
+#touch.court-pad [data-key=weapon] {grid-area:2/1}
+#touch.court-pad [data-key=dash] {grid-area:2/2; border-color:#ffda85}
+#touch.court-pad [data-key=jump] {grid-area:2/3; background:#57360cde}
+#touch.court-pad button.held {background:#f6d18e; color:#071525}

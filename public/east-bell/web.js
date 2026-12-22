@@ -19,6 +19,24 @@ window.DuckWeb = (() => {
     taps = new Set(),
     swallowed = new Set()
   const useButton = touch.querySelector('[data-key="use"]')
+  const healButton = touch.querySelector('[data-key="heal"]')
+  const ultButton = touch.querySelector('[data-key="ultimate"]')
+  function courtPad(active) {
+    touch.classList.toggle('court-pad',active)
+    if(!active) {
+      healButton.hidden=ultButton.hidden=useButton.hidden=false
+      return
+    }
+    const player=current.player
+    // Never interrupt a captured press, even if it spends the last charge.
+    const toggle=(button,available)=>{
+      const hide=!available && !button.classList.contains('held')
+      if(button.hidden!==hide) button.hidden=hide
+    }
+    toggle(healButton,player.health<3 && player.ultimateCharge>=40)
+    toggle(ultButton,player.ultimateCharge>=100)
+    toggle(useButton,current.adventure?.prompt?.visible || current.feather?.routeAction)
+  }
   const endCopy = byId('challenge')
   const hosted =
     location.protocol === 'https:' && !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
@@ -271,6 +289,7 @@ window.DuckWeb = (() => {
     document.body.classList.toggle('touch', mobile)
     document.body.classList.toggle('playing', play)
     document.body.classList.toggle('east-road', !!(play && current.feather))
+    courtPad(!!(play && mobile && current.feather?.chapter))
     tools.hidden = !play && !menu
     pause.hidden = !play
     sound.hidden = play
@@ -318,6 +337,7 @@ window.DuckWeb = (() => {
       touch.hidden = hide
     }
     if (!mobile) return
+    if(current.feather?.chapter) courtPad(true)
     const use = useButton
     const word = current.adventure?.prompt?.text?.includes('OPERATE') ? 'Use' : 'Talk'
     if (use.textContent !== word) use.textContent = word

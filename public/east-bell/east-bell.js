@@ -153,11 +153,12 @@ window.EastBell = function (ctx, scene) {
   // The valley sits behind the gate, flyover, hazard warnings and people.
   // Its western edge is under the existing tapered canopy. The eastern sky
   // dissolves beyond the lantern, before the next climbing section.
-  const roadEnd=2880, artEnd=2800
+  const roadEnd=2880
   const steps=s.allPlatforms.filter(a=>a.height===24 && a.x>640 && a.x<2560)
   const overShaft=x=>!s.enteredSecret && x>1528 && x<1620
   const panorama=s.textures.get('east-valley').getSourceImage()
   const farLeft=640, farWidth=roadEnd-farLeft
+  const valley=[]
   for(let i=0;i<2;i++) {
     const key=texture('valley-'+i,1120,840,c=>{
       c.translate(-1120*i,0)
@@ -179,7 +180,7 @@ window.EastBell = function (ctx, scene) {
         c.fillRect(0,0,farWidth,840)
       }
     })
-    image(key,-6).setOrigin(0).setPosition(farLeft+1120*i,-300)
+    valley.push(image(key,-6).setOrigin(0).setPosition(farLeft+1120*i,-300))
   }
 
   // Reflect the ends of the painted stone strip at tile boundaries.
@@ -211,13 +212,124 @@ window.EastBell = function (ctx, scene) {
   }
   pave(640,1528)
   if(s.enteredSecret) pave(1528,1620)
-  else Feather.art(s.add.rectangle(1574,360,92,200,0x061121).setOrigin(.5,0).setDepth(2.18))
   pave(1620,roadEnd)
-  for(const a of steps) {
-    image('east-bell-first-step',2.19).setOrigin(.5,5/67)
-      .setPosition(a.x,a.y-12).setDisplaySize(a.width,24).setFlipX(a.x%3===0)
+  // Wind-blown layers are independent of the stone and collision geometry.
+  const haze=texture('valley-mist',512,96,c=>{
+    for(let i=0;i<15;i++) {
+      c.save()
+      c.translate(98+(i*151)%316,37+(i*41)%25)
+      c.scale(85+i%4*5,16+i%7*3)
+      const fog=c.createRadialGradient(0,0,0,0,0,1)
+      fog.addColorStop(0,'#96dfff36')
+      fog.addColorStop(1,'#68bfff00')
+      c.fillStyle=fog
+      c.fillRect(-1,-1,2,2)
+      c.restore()
+    }
+  })
+  const wisps=Array.from({length:9},(_,i)=>{
+    const x=812+i*232, y=215+i*47%122
+    const node=image(haze,-1.5).setDisplaySize(345+i%3*46,55+i%4*9)
+    return {x,y,node}
+  })
+  // Each terrace has a distinct profile. Sample the painted arches, ivy
+  // and broken stone directly from the bell illustration at load time.
+  const profiles=[
+    [2,53,0, .25], [1,62,1,-.31], [3,49,2,.17], [2,44,3,-.18],
+    [3,59,0,-.38], [1,42,3,.29], [2,68,1,-.12]
+  ]
+  function terrace(a,i) {
+    const [arches,depth,style]=profiles[i]
+    const w=a.width*2,h=depth*2
+    const key=texture('terrace-'+i,w,h,c=>{
+      const sample=(x,y,sw,sh,l,t,dw,dh)=>{
+        c.drawImage(skyArt,x*skyArt.width/W,y*skyArt.height/H,
+          sw*skyArt.width/W,sh*skyArt.height/H,l,t,dw,dh)
+      }
+      const bay=(w-24)/arches
+      for(let j=0;j<arches;j++) {
+        c.save()
+        c.translate(12+bay*j,22)
+        const foot=h-22-(style===3?j*12:0)
+        const arch=new Path2D()
+        arch.moveTo(0,0);arch.lineTo(bay,0)
+        arch.lineTo(bay,foot);arch.lineTo(bay-9,foot-5)
+        arch.bezierCurveTo(bay-12,foot*.53,bay*.77,foot*.32,bay/2,foot*.24)
+        arch.bezierCurveTo(bay*.23,foot*.32,12,foot*.53,9,foot-5)
+        arch.lineTo(0,foot);arch.closePath()
+        c.clip(arch)
+        sample(j%2?952:860,585,93,90,0,0,bay,foot)
+        const shade=c.createLinearGradient(0,0,0,foot)
+        shade.addColorStop(0,'#05111c00')
+        shade.addColorStop(1,'#061c36ab')
+        c.fillStyle=shade
+        c.fillRect(0,0,bay,foot)
+        c.restore()
+      }
+      c.save()
+      c.beginPath()
+      c.moveTo(0,9);c.lineTo(7,3);c.lineTo(w-6,3);c.lineTo(w,8)
+      c.lineTo(w-3,25);c.lineTo(w-16,28);c.lineTo(w-22,36)
+      c.lineTo(17,36);c.lineTo(12,27);c.lineTo(1,23);c.closePath();c.clip()
+      if(i%2){c.translate(w,0);c.scale(-1,1)}
+      if(style===1) sample(803,550,352,48,0,0,w,36)
+      else if(style===3) sample(1190,866,382,44,0,0,w,36)
+      else sample(370+i*6,638,330,46,0,0,w,36)
+      c.restore()
+      if(i===2 || i===6) {
+        const gold=c.createLinearGradient(0,0,w,0)
+        gold.addColorStop(0,'#875934')
+        gold.addColorStop(.5,'#ffe5a1')
+        gold.addColorStop(1,'#ba7837')
+        c.fillStyle=gold
+        c.fillRect(12,22,w-24,2)
+        for(const x of [20,w/2,w-20]) {
+          c.save();c.translate(x,23);c.rotate(Math.PI/4)
+          c.fillRect(-6,-6,12,12);c.fillStyle='#17466a';c.fillRect(-3,-3,6,6);c.restore()
+          c.fillStyle=gold
+        }
+      }
+    })
+    image(key,2.19).setOrigin(.5,3/h).setPosition(a.x,a.y-12).setScale(.5)
   }
+  steps.forEach(terrace)
 
+  // Only the open route shows the recessed shaft. The sealed route already
+  // has a physical floor and receives the same continuous paving as the road.
+  if(!s.enteredSecret) {
+    const mouth=texture('shaft-mouth',230,500,c=>{
+      const deep=c.createLinearGradient(0,0,0,500)
+      deep.addColorStop(0,'#123955')
+      deep.addColorStop(.22,'#061a31')
+      deep.addColorStop(.86,'#010913')
+      deep.addColorStop(1,'#061121')
+      c.fillStyle=deep;c.fillRect(0,0,230,500)
+      for(const side of [0,1]) {
+        c.save()
+        if(side){c.translate(230,0);c.scale(-1,1)}
+        for(let k=0;k<6;k++) {
+          const w=36-k*4
+          c.drawImage(skyArt,1109*skyArt.width/W,679*skyArt.height/H,
+            51*skyArt.width/W,116*skyArt.height/H,0,k*86,w,87)
+          c.fillStyle='rgba(1,11,24,'+(.16+k*.14)+')'
+          c.fillRect(0,k*86,w,87)
+        }
+        c.drawImage(skyArt,1094*skyArt.width/W,551*skyArt.height/H,
+          70*skyArt.width/W,45*skyArt.height/H,0,0,53,34)
+        c.restore()
+      }
+      const glow=c.createRadialGradient(115,90,0,115,90,105)
+      glow.addColorStop(0,'#44dfff52');glow.addColorStop(1,'#40bfff00')
+      c.fillStyle=glow;c.fillRect(0,0,230,204)
+      c.lineWidth=4
+      for(let i=0;i<3;i++) {
+        c.strokeStyle=['#ffdf91','#a1dabe','#60a8b2'][i]
+        c.beginPath();c.moveTo(96,22+i*20);c.lineTo(115,34+i*20)
+        c.lineTo(134,22+i*20);c.stroke()
+      }
+    })
+    image(mouth,2.18).setOrigin(0).setPosition(1528,360).setScale(.4)
+  }
   // Wind in the first courtyard. Each pose is drawn from rooted curves
   // once, so motion never moves the painted stone, the camera or a collider.
   function makeBreeze() {
@@ -339,10 +451,15 @@ window.EastBell = function (ctx, scene) {
       [1384,838,.88],[1421,844,.49]
     ]) plant('grass',x,y,size,0xfff9da)
 
-    for(const a of steps) {
-      const top=a.y-12, side=a.x%3===0?-1:1
-      plant('grass',(a.x+side*a.width*.28)/X,top/Y,.61,0xf6edbe)
-      plant('sprig',(a.x-side*a.width*.31)/X,(top+18)/Y,.47,0x92bdae)
+    steps.forEach((a,i)=>{
+      const top=a.y-12, offset=a.width*profiles[i][3]
+      plant('grass',(a.x+offset)/X,top/Y,.48+i%3*.12,0xf6edbe)
+      if(i!==2) plant('sprig',(a.x-offset)/X,(top+14)/Y,.32+i%4*.08,0x92bdae)
+      if(i===4 || i===6) plant('grass',a.x/X,top/Y,.44,0xe4ce96)
+    })
+    if(!s.enteredSecret) {
+      plant('sprig',1534/X,368/Y,.42,0x8ca896)
+      plant('sprig',1613/X,369/Y,.68,0x86afae)
     }
     for(const x of [678,808,1141,1193,1487,1657,1943,2138,2292,2412,2678,2701]) {
       plant('grass',x/X,360/Y,.45+(x%7)*.064,0xf2ecbe)
@@ -403,6 +520,18 @@ window.EastBell = function (ctx, scene) {
       const view=s.cameras.main.worldView
       const moving=!DuckWeb.gentle
       const sec=time*.001
+      // Move both panorama halves by the same amount. Taper to zero
+      // at the two boundaries so the camera cannot uncover a seam.
+      const center=view.x+view.width/2
+      const travel=moving ? ramp(950,1440,center)*(1-ramp(2270,2820,center)) : 0
+      const drift=Math.round((center-1720)*.074*travel)
+      for(let i=0;i<valley.length;i++) valley[i].x=farLeft+1120*i+drift
+      for(const {node,x,y} of wisps) {
+        node.visible= x>view.left-300 && x<view.right+300
+        if(!node.visible)continue
+        const wind=moving ? 26*sin(sec*.18+x)+(center-x)*.125 : 0
+        node.setPosition(x+wind,y+(moving?5*sin(sec*.33+x):0)).setAlpha(.51)
+      }
       for(const {node,kind,phase} of plants){
         node.visible=moving && node.x>view.left-60 && node.x<view.right+60
         if(!node.visible) continue
@@ -631,7 +760,7 @@ window.EastBell = function (ctx, scene) {
   })
 
   // The original actors retain all their data, including visibility and pose.
-  // Only route their draw calls through the painting while in the opening.
+  // Gate 1 uses one painted rig before and after the lantern.
   function replaceDraw(original, replacement) {
     const draw=original.willRender
     original.willRender=function(camera) {
@@ -645,9 +774,8 @@ window.EastBell = function (ctx, scene) {
     const glint=image(pools[i],2.7).setOrigin(.5,0)
     const mirror=image(birds[i],2.9).setFlipY(true).setOrigin(.5,0)
     const contact=image(shade,3.2)
-    const original=image(source.texture.key,source.depth).setVisible(false)
     replaceDraw(source,body)
-    return {source,body,glint,mirror,contact,original}
+    return {source,body,glint,mirror,contact}
   })
   replaceDraw(eastDetails.eye,actors[0].body)
   replaceDraw(eastDetails.shadow,actors[0].body)
@@ -662,7 +790,7 @@ window.EastBell = function (ctx, scene) {
     const ground=floor(x)
     const width=shapes[i][2]*X*scale
     const above=max(0,ground-y)
-    const wet=overShaft(x) ? 0 : 1-ramp(558,625,x)+ramp(640,677,x)
+    const wet=overShaft(x) ? 0 : (1-ramp(558,625,x)+ramp(640,677,x))*(1-ramp(2660,roadEnd,x))
     const strength=alpha*(1-ramp(0,91,above))*wet*(1-ramp(362,375,feet))
     const flicker=DuckWeb.gentle ? 1 : .965+.035*sin(t*.003+i*1.73)
     const dir=body.flipX?-1:1
@@ -700,13 +828,13 @@ window.EastBell = function (ctx, scene) {
   const openingDuckScale=DUCKOMAN_SIZE.scale
   const firstX=[0,411*X,533*X,649*X]
   function drawActor(a,i,t) {
-    const {source,body,glint,mirror,contact,original}=a
+    const {source,body,glint,mirror,contact}=a
     const hero=i===0
     const story=hero && motion.story
-    const onStage=source.visible && source.x<artEnd && !(hero && p.usingUltimate)
+    const onStage=source.visible && !(hero && p.usingUltimate)
     body.setVisible(onStage)
     if (!onStage) {
-      glint.visible=mirror.visible=contact.visible=original.visible=false
+      glint.visible=mirror.visible=contact.visible=false
       return
     }
     const act=hero ? null : s.bellPerformance?.[i-1]
@@ -728,13 +856,8 @@ window.EastBell = function (ctx, scene) {
     const sy=hero ? openingDuckScale*source.displayHeight/(shapes[0][3]*Y) : followingScale
     const flip=hero ? source.flipX : act ? act.right : !waiting && !source.flipX
     const angle=source.rotation
-    const fade=ramp(artEnd-72,artEnd,source.x)
-    const alpha=source.alpha*(1-fade)
+    const alpha=source.alpha
     const h=shapes[i][3]*Y*sy, w=shapes[i][2]*X*sx
-    if (fade===1) {
-      body.visible=glint.visible=mirror.visible=contact.visible=original.visible=false
-      return
-    }
     const cy=y-(h/2-2*Y*sy)*cos(angle)
     if (act) {
       const camera=s.cameras.main, zoom=camera.zoom/s.hudCamera.zoom
@@ -746,16 +869,14 @@ window.EastBell = function (ctx, scene) {
       .setFlipX(flip).setRotation(angle).setAlpha(alpha)
     if (hero && source.isTinted) body.setTint(source.tintTopLeft)
     else body.clearTint()
-    // Blend back to the regular sprite beyond the lantern.
-    original.setVisible(fade>0)
-    if (fade>0) {
-      original.setFrame(source.frame.name).setOrigin(source.originX,source.originY)
-        .setPosition(source.x,source.y+y-feet-step)
-        .setScale(source.scaleX,source.scaleY).setDepth(source.depth)
-        .setRotation(angle).setFlipX(source.flipX).setAlpha(source.alpha*fade)
-        .setTint(source.tintTopLeft)
+    // Keep the same painted rig through the rest of Gate 1. Only the
+    // wet paving ends at the lantern. Dry ledges use the grounded shadow.
+    if(x<roadEnd) reflect(a,i,x,y,feet,sx,alpha,t)
+    else {
+      glint.visible=mirror.visible=false
+      contact.setVisible(hero && p.grounded && p.active).setPosition(x,feet+.4)
+        .setDisplaySize(w*.94,6.8).setAlpha(alpha*.8)
     }
-    reflect(a,i,x,y,feet,sx,alpha,t)
     if (hero) {
       const dx=x-p.sprite.x, dy=y-feet-step
       eastDetails.air.setPosition(dx,dy)
@@ -784,7 +905,7 @@ window.EastBell = function (ctx, scene) {
     eastDetails.air.setPosition(0,0)
     for (let i=0;i<actors.length;i++) drawActor(actors[i],i,t)
     for (const {source,ghost} of ghosts) {
-      ghost.visible=source.visible && source.x<artEnd
+      ghost.visible=source.visible
       if (!ghost.visible) continue
       ghost.setPosition(source.x,surface(source.x,source.y+21.5)-openingDuckScale*32/1.1)
         .setDisplaySize(openingDuckScale*source.displayWidth,openingDuckScale*source.displayHeight)

@@ -216,6 +216,7 @@ Feather.roads = function(ctx) {
     }
     if(y>400 && inside && (x<4340||x>5710))teleport(4460,420)
     if(y>790)teleport(4460,420)
+    ctx.routeAction=message.includes(inputName) && !ctx.locked && t>skipUntil
     panel.setVisible(!!message&&!ctx.locked&&t>skipUntil).setText(message)
     hint.setVisible(!ctx.locked&&x>4120&&x<8850&&t>noticeUntil&&t>s.mechanisms.captionUntil)
       .setText((high()?'◆':'◇')+'  Belfry     '+(low()?'◆':'◇')+'  Canal')

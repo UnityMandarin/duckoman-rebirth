@@ -154,7 +154,7 @@ window.EastBell = function (ctx, scene) {
   // Its western edge is under the existing tapered canopy. The eastern sky
   // dissolves beyond the lantern, before the next climbing section.
   const roadEnd=2880
-  const steps=s.allPlatforms.filter(a=>a.height===24 && a.x>640 && a.x<2560)
+  const steps=ctx.ledges.filter(a=>a.height===24 && a.x>640)
   const overShaft=x=>!s.enteredSecret && x>1528 && x<1620
   const panorama=s.textures.get('east-valley').getSourceImage()
   const farLeft=640, farWidth=roadEnd-farLeft
@@ -239,9 +239,10 @@ window.EastBell = function (ctx, scene) {
     [3,59,0,-.38], [1,42,3,.29], [2,68,1,-.12]
   ]
   function terrace(a,i) {
+    i=i%profiles.length
     const [arches,depth,style]=profiles[i]
     const w=a.width*2,h=depth*2
-    const key=texture('terrace-'+i,w,h,c=>{
+    const key=texture('terrace-'+i+'-'+w,w,h,c=>{
       const sample=(x,y,sw,sh,l,t,dw,dh)=>{
         c.drawImage(skyArt,x*skyArt.width/W,y*skyArt.height/H,
           sw*skyArt.width/W,sh*skyArt.height/H,l,t,dw,dh)
@@ -290,7 +291,9 @@ window.EastBell = function (ctx, scene) {
         }
       }
     })
-    image(key,2.19).setOrigin(.5,3/h).setPosition(a.x,a.y-12).setScale(.5)
+    const stone=image(key,2.19).setOrigin(.5,3/h).setPosition(a.x,a.y-12).setScale(.5)
+    if(a.y>400)stone.setTint(0x79dfef)
+    else if(a.x>8800)stone.setTint(0xffdaaf)
   }
   steps.forEach(terrace)
 
@@ -452,6 +455,7 @@ window.EastBell = function (ctx, scene) {
     ]) plant('grass',x,y,size,0xfff9da)
 
     steps.forEach((a,i)=>{
+      i=i%profiles.length
       const top=a.y-12, offset=a.width*profiles[i][3]
       plant('grass',(a.x+offset)/X,top/Y,.48+i%3*.12,0xf6edbe)
       if(i!==2) plant('sprig',(a.x-offset)/X,(top+14)/Y,.32+i%4*.08,0x92bdae)

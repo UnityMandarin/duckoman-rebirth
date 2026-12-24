@@ -1,102 +1,11 @@
-/* The night court. Each plane is drawn once and tiled on its own depth. */
+/* Foreground motes above the painted court. */
 Feather.art = node => { node.courtArt = true; return node }
 Feather.palace = function(ctx) {
   const {s,chapter,now} = ctx, art = Feather.art, cam = s.cameras.main
-  const tau = 2*Math.PI, W=1024, H=1024
-  const planes = []
-  const layer = (name, depth, fx, fy, paint) => {
-    const key = 'court-v2-'+name
-    if (!s.textures.exists(key)) {
-      const texture = s.textures.createCanvas(key,W,H)
-      const c = texture.getContext()
-      let seed = 19271 + depth
-      const rand = () => ((seed = Math.imul(1664525,seed)+1013904223 >>> 0) / 4294967296)
-      const halo = (x,y,r,color) => {
-        const gradient = c.createRadialGradient(x,y,0,x,y,r)
-        gradient.addColorStop(0,color)
-        gradient.addColorStop(1,'rgba(80,141,174,0)')
-        c.fillStyle=gradient
-        c.fillRect(x-r,y-r,r*2,r*2)
-      }
-      paint(c, rand, halo)
-      texture.refresh()
-    }
-    const plane = art(s.add.tileSprite(-540,-620,2200,1420,key).setOrigin(0)
-      .setScrollFactor(0.00001,0.00001).setDepth(depth))
-    plane.tilePositionX = -540
-    planes.push({plane,fx,fy,name})
-  }
-  layer('sky',-48,0.043,0.055,(c,rand,halo)=>{
-    const sky=c.createLinearGradient(0,0,0,H)
-    for (const [v,col] of [[0,'#050b1c'],[.22,'#0b192f'],[.35,'#18354c'],[.5,'#35637b'],[.63,'#183249'],[1,'#050b1c']]) sky.addColorStop(v,col)
-    c.fillStyle=sky;c.fillRect(0,0,W,H)
-    halo(397,358,320,'#76d4ec59')
-    for(let i=0;i<310;i++){
-      const x=rand()*W,y=rand()*455
-      c.fillStyle='rgba(214,238,244,'+(.11+rand()*.55)+')'
-      c.fillRect(x,y,rand()*1.4+.3,1)
-    }
-    halo(397,348,127,'#a8f5ff90')
-    c.fillStyle='#a0cbd5';c.beginPath();c.arc(397,348,32,0,tau);c.fill()
-    c.fillStyle='#5c92a6';c.beginPath();c.arc(390,343,29,0,tau);c.fill()
-    c.strokeStyle='#c1fbff5e';c.lineWidth=.8
-    for(const r of [39,42,64]){c.beginPath();c.arc(397,348,r,0,tau);c.stroke()}
-  })
-  function skyline(c,rand,halo,near) {
-    const ink = near?'#09172b':'#19344d', rim=near?'#204058':'#31556b'
-    const path = (x,y,w,h) => {
-      c.beginPath();c.moveTo(x-w,y)
-      c.bezierCurveTo(x-w*.32,y-h*.13,x-w*.22,y-h*.7,x,y-h)
-      c.bezierCurveTo(x+w*.22,y-h*.7,x+w*.32,y-h*.13,x+w,y)
-      c.closePath()
-    }
-    const step=near?128:64
-    for(let i=0;i<W/step;i++){
-      const x=i*step+step/2,y=(near?490:422)+rand()*90
-      const w=step*(.21+rand()*.21), h=w*(1.7+rand()*1.9)
-      c.fillStyle=ink;c.fillRect(x-w,y,w*2,H-y)
-      c.fillStyle=rim;c.fillRect(x-w+1,y,2,340)
-      path(x,y+3,w*1.14,h)
-      c.fillStyle=ink;c.fill();c.lineWidth=1;c.strokeStyle=rim;c.stroke()
-      c.fillStyle=rim;c.fillRect(x-.8,y-h-22,1.6,24)
-      c.fillRect(x-3,y-h-14,6,1)
-      c.fillStyle=ink;c.fillRect(x-w-4,y+3,2*w+8,7)
-      for(let j=-1;j<2;j++)for(let k=0;k<3;k++) {
-        const u=x+j*w*.5,v=y+40+k*41
-        path(u,v,near?4:2.2,near?15:10)
-        const lit=rand()<.18
-        c.fillStyle=lit?'#ce96568a':rim;c.fill();c.fillRect(u-(near?4:2.2),v,near?8:4.4,12)
-        if(lit)halo(u,v,20,'#ffc97735')
-      }
-      if(near){
-        c.fillStyle=ink;c.beginPath();c.moveTo(x,568);c.lineTo(x+step,568);c.lineTo(x+step,720)
-        c.bezierCurveTo(x+step,590,x,590,x,720);c.fill()
-        c.fillStyle=rim;c.fillRect(x,568,step,2)
-      }
-    }
-    const fog=c.createLinearGradient(0,500,0,H)
-    fog.addColorStop(0,'#10263800');fog.addColorStop(.52,near?'#071727':'#1c3c54');fog.addColorStop(1,'#050b1c')
-    c.fillStyle=fog;c.fillRect(0,500,W,H-500)
-  }
-  layer('spires',-45,.14,.12,(c,r,h)=>skyline(c,r,h,false))
-  layer('bridges',-41,.34,.24,(c,r,h)=>skyline(c,r,h,true))
-  layer('mist',-36,.45,.29,(c,rand,halo)=>{
-    for(let i=0;i<57;i++){
-      const u=rand()*W,v=370+rand()*390,rad=65+rand()*155
-      c.save();c.translate(0,v);c.scale(1,.16)
-      for(const offset of [-W,0,W])halo(u+offset,0,rad,'#87cad613')
-      c.restore()
-    }
-  })
   const dust = art(s.add.graphics().setDepth(-5).setScrollFactor(.001,.001))
   function scroll() {
     const t=now(), x=cam.scrollX, y=cam.scrollY
     const still = DuckWeb.gentle
-    for(const {plane,fx,fy,name} of planes){
-      plane.tilePositionX = -540 + x*fx + (name==='mist'&&!still ? t*.006 : 0)
-      plane.tilePositionY = -620 + 248 + y*fy
-      plane.setTint(!chapter ? 0xc68073 : y>260 ? 0x78b6c0 : x>8660 ? 0xe9b7cf : 0xffffff)
-    }
     dust.clear()
     if(still)return
     for(let i=1;i<=46;i++){
@@ -116,7 +25,7 @@ Feather.expression = function(ctx){
   const eye = art(s.add.graphics().setDepth(face.depth+.2))
   const air = art(s.add.graphics().setDepth(face.depth-.2))
   const shadow = art(s.add.ellipse(0,0,45,7,0x020713,.48).setDepth(3.2))
-  if (ctx.chapter) ctx.eastDetails = {eye, air, shadow}
+  ctx.eastDetails = {eye, air, shadow}
   let spring=0,velocity=0,lean=0,peek=0,prior=0,previousVX=0,drag=0
   const {sin,cos,abs,min,max} = Math
   ctx.animate = (m,t)=>{
@@ -150,6 +59,7 @@ Feather.expression = function(ctx){
         .setRotation(lean)
     }
     // Local coordinates follow the eye of the original PNG, even during the memorial.
+    if(!ctx.chapter)return
     const w=face.displayWidth,h=face.displayHeight
     eye.setPosition(face.x,face.y).setRotation(face.rotation).setScale(dir,1).setAlpha(face.alpha)
       .setDepth(face.depth+.2)

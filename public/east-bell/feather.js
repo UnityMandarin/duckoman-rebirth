@@ -240,6 +240,7 @@ window.Feather = (() => {
     Feather.expression(ctx)
     Feather.motion(ctx)
     Feather.meter(ctx)
+    Feather.courtArt(ctx)
     if (chapter) s.eastView?.(ctx)
     return ctx
   }

@@ -82,6 +82,7 @@ Feather.roads = function(ctx) {
   }
   const top=medallion(5015,-168,gold,true), canal=medallion(5005,707,blue,false)
   const sealA=medallion(8794,191,gold,true),sealB=medallion(8864,191,blue,false)
+  ctx.seals=[top,canal,sealA,sealB]
   const gate=solid(8829,-800,30,1160)
   const lock=s.add.image(8829,360,'lock-kit','door').setOrigin(.5,1).setDisplaySize(118,221)
     .setDepth(4.5).setTint(0xc9ac76)
